@@ -190,8 +190,8 @@ textarea{min-height:130px;resize:vertical}
       </div>
       <fieldset class="chips" id="need"><legend>What can we help with?</legend></fieldset>
       <label for="msg">Tell us a little more<textarea id="msg" name="message" placeholder="What you do, who your customers are, and what you'd like to change"></textarea></label>
-      <div><button class="btn" type="submit">Send enquiry</button></div>
-      <p class="note">Sending opens your email app with the message ready to go.</p>
+      <div><button class="btn" type="submit" id="sendBtn">Send enquiry</button></div>
+      <input type="checkbox" name="botcheck" id="botcheck" tabindex="-1" autocomplete="off" style="display:none">
       <div class="ok" id="ok" role="status"></div>
     </form>
   </div>
@@ -275,18 +275,23 @@ const ro=new ResizeObserver(draw);ro.observe(s);draw();
 
 document.getElementById("copy").textContent="© "+new Date().getFullYear()+" AW Communications";
 
-const f=document.getElementById("f"),ok=document.getElementById("ok");
-f.addEventListener("submit",e=>{
+const f=document.getElementById("f"),ok=document.getElementById("ok"),btn=document.getElementById("sendBtn");
+const say=t=>{ok.style.display="block";ok.textContent=t};
+f.addEventListener("submit",async e=>{
   e.preventDefault();
   const v=id=>document.getElementById(id).value.trim();
-  ok.style.display="block";
-  if(!v("nm")||!/^\S+@\S+\.\S+$/.test(v("em"))){ok.textContent="Please add your name and a valid email address.";return}
+  if(!v("nm")||!/^\S+@\S+\.\S+$/.test(v("em"))){say("Please add your name and a valid email address.");return}
   const picked=[...f.querySelectorAll("#need input:checked")].map(x=>x.value).join(", ")||"Not specified";
-  const body=`Name: ${v("nm")}\nEmail: ${v("em")}\nBusiness: ${v("bz")}\nPhone: ${v("ph")}\nInterested in: ${picked}\n\n${v("msg")}`;
-  ok.textContent="Your email app should open with the message ready. If it doesn't, email info@aw-communications.co.uk.";
-  try{location.href="mailto:info@aw-communications.co.uk?subject="+encodeURIComponent("Website enquiry from "+v("nm"))+"&body="+encodeURIComponent(body)}catch(err){}
-});
-}
+  const data={access_key:"f63d9ff8-b4b1-42c9-8c96-1ce6e99e10e9",subject:"Website enquiry from "+v("nm"),from_name:"AW Communications website",name:v("nm"),email:v("em"),replyto:v("em"),business:v("bz"),phone:v("ph"),interested_in:picked,message:v("msg"),botcheck:document.getElementById("botcheck").checked};
+  btn.disabled=true;btn.textContent="Sending…";say("Sending your enquiry…");
+  try{
+    const r=await fetch("https://api.web3forms.com/submit",{method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(data)});
+    const j=await r.json();
+    if(r.ok&&j.success){f.reset();say("Thanks, your enquiry has been sent. We'll reply within one working day.")}
+    else throw new Error(j.message||"failed");
+  }catch(err){say("Sorry, your enquiry couldn't be sent. Please try again, or email info@aw-communications.co.uk.")}
+  btn.disabled=false;btn.textContent="Send enquiry";
+});}
 </script>
 </body>
 </html>
